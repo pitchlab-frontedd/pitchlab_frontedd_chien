@@ -12,7 +12,7 @@ const PITCHER_LABEL_OPTIONS = [
 ]
 
 const YEAR_OPTIONS = [
-  '2025', '2024', '2023'
+  '2025', '2024'
 ]
 
 const ZONE_GRID = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
