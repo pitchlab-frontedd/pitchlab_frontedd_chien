@@ -15,8 +15,8 @@ const RECOMMENDATION_GOALS = [
   {
     key: 'out',
     label: 'Outs',
-    title: 'Most Likely Out',
-    help: 'Rank by highest out rate.',
+    title: 'Highest Historical Out Rate',
+    help: 'Rank by historical pitches that recorded an out.',
   },
   {
     key: 'run',
@@ -28,12 +28,12 @@ const RECOMMENDATION_GOALS = [
     key: 'damage',
     label: 'Limit Damage',
     title: 'Lowest Damage',
-    help: 'Rank by lower run value, then lower home-run rate.',
+    help: 'Combine run value with penalties for home runs, walks, and hit batters.'
   },
   {
     key: 'wpa',
     label: 'Win Probability',
-    title: 'Best WPA',
+    title: 'Highest Historical WPA',
     help: 'Rank by win probability change for the current perspective.',
   },
 ]
@@ -42,9 +42,9 @@ const TOP_K_OPTIONS = [3, 4, 5, 6]
 const DETAIL_OUTCOMES = ['BB', 'HBP', '1B', '2B', '3B', 'HR', 'K', 'Out', 'DP', 'FC', 'ROE']
 
 function sampleSignal(count = 0) {
-  if (count >= 100) return { label: 'Strong sample', color: '#3fb950' }
-  if (count >= 30) return { label: 'Moderate sample', color: '#e3b341' }
-  return { label: 'Low sample', color: '#ff6b6b' }
+  if (count >= 100) return { label: '100+ pitches', color: '#3fb950' }
+  if (count >= 30) return { label: '30–99 pitches', color: '#e3b341' }
+  return { label: 'Under 30 pitches', color: '#ff6b6b' }
 }
 
 function valueSignal(value, lowerFavorsPitcher = true) {
@@ -463,6 +463,7 @@ export default function PitchPredictionPage({ page, onNavigate }) {
   const [topK, setTopK] = useState(4)
   const [selectedPitchType, setSelectedPitchType] = useState('')
   const [loading, setLoading] = useState(false)
+  const [analysisError, setAnalysisError] = useState(false)
 
   const sortedResults = useMemo(
     () => sortRecommendations(results || [], recommendationGoal),
@@ -493,6 +494,7 @@ export default function PitchPredictionPage({ page, onNavigate }) {
 
   const handleAnalyze = async () => {
     setLoading(true)
+    setAnalysisError(false)
     try {
       const params = new URLSearchParams({
         year: 'ALL',
@@ -512,15 +514,18 @@ export default function PitchPredictionPage({ page, onNavigate }) {
         params.set('strikes', strikes)
       }
 
-      const response = await fetch(`${API_BASE_URL}/api/pitches/empirical?${params.toString()}`)
+      const response = await fetch(`${API_BASE_URL}/api/pitches/outcomes?${params.toString()}`)
+      if (!response.ok) throw new Error(`Pitch outcomes request failed (${response.status})`)
       const data = await response.json()
-      const recommendations = Array.isArray(data?.recommendations) ? data.recommendations : []
+      if (!Array.isArray(data?.pitchTypeOutcomes)) throw new Error('Invalid pitch outcomes response')
+      const recommendations = data.pitchTypeOutcomes.filter(row => row.pitchType !== 'Unknown')
       setResults(recommendations)
       setResultMeta(data && typeof data === 'object' ? data : null)
       setSelectedPitchType(sortRecommendations(recommendations, recommendationGoal)[0]?.pitchType || '')
     } catch (error) {
       console.error('Empirical pitch guide failed:', error)
-      setResults([])
+      setAnalysisError(true)
+      setResults(null)
       setResultMeta(null)
       setSelectedPitchType('')
     } finally {
@@ -684,10 +689,12 @@ export default function PitchPredictionPage({ page, onNavigate }) {
                   {currentGoal.title}
                 </Text>
                 <Text style={{ display: 'block', marginTop: 6, fontSize: 14, color: TEXT_MUTED }}>
-                  Empirical results from historical Statcast outcomes · {resultMeta?.total ?? 0} matching pitches
+                  {resultMeta ? `${resultMeta.total} matching Statcast pitches` : 'Historical Statcast outcomes'}
+                  {' · Historical rankings do not estimate the next pitch. Use caution with small samples.'}
                 </Text>
               </div>
             </div>
+            {analysisError && <Text role="alert" type="danger">Pitch outcomes could not load. Select Analyze to retry.</Text>}
             {results && results.length === 0 && <EmptyResultsNotice hasResults={false} />}
             <div className="prediction-card-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 14 }}>
               {Array.from({ length: topK }).map((_, i) => {
