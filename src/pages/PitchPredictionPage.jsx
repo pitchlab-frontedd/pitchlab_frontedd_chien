@@ -464,6 +464,7 @@ export default function PitchPredictionPage({ page, onNavigate }) {
   const [selectedPitchType, setSelectedPitchType] = useState('')
   const [loading, setLoading] = useState(false)
   const [analysisError, setAnalysisError] = useState(false)
+  const hasSelectedPlayer = Boolean(pitcherId || batterId)
 
   const sortedResults = useMemo(
     () => sortRecommendations(results || [], recommendationGoal),
@@ -493,6 +494,8 @@ export default function PitchPredictionPage({ page, onNavigate }) {
   }, [])
 
   const handleAnalyze = async () => {
+    if (!hasSelectedPlayer) return
+
     setLoading(true)
     setAnalysisError(false)
     try {
@@ -618,7 +621,20 @@ export default function PitchPredictionPage({ page, onNavigate }) {
               </div>
 
               <Divider style={{ borderColor: '#21262d', margin: '16px 0 12px' }} />
-              <Button type="primary" onClick={handleAnalyze} loading={loading} block style={{ fontSize: 16, fontWeight: 800, height: 44 }}>
+              {!hasSelectedPlayer && (
+                <Text id="pitch-analysis-player-hint" style={{ display: 'block', color: TEXT_MUTED, marginBottom: 8 }}>
+                  Select a pitcher or batter to analyze historical pitches.
+                </Text>
+              )}
+              <Button
+                type="primary"
+                onClick={handleAnalyze}
+                loading={loading}
+                disabled={!hasSelectedPlayer}
+                aria-describedby={hasSelectedPlayer ? undefined : 'pitch-analysis-player-hint'}
+                block
+                style={{ fontSize: 16, fontWeight: 800, height: 44 }}
+              >
                 Analyze
               </Button>
             </div>
