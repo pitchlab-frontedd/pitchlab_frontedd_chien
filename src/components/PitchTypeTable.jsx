@@ -21,7 +21,7 @@ const METRIC_HELP = {
   BB: 'Walks allowed.',
   BA: 'Batting average allowed.',
   SLG: 'Slugging allowed.',
-  wOBA: 'Weighted on-base average.',
+  wOBA: 'Weighted on-base average for plate appearances ending on this pitch type. PitchLab uses fixed event weights across seasons.',
   'Whiff%': 'Misses divided by swings.',
   'PutAway%': 'Strikeouts on two-strike pitches.',
 }
